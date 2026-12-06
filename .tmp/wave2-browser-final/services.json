@@ -1,0 +1,8 @@
+{
+  "backend": "http://127.0.0.1:54361/api/v1",
+  "admin": "http://127.0.0.1:60697",
+  "storefront": "http://127.0.0.1:60698",
+  "database": "milestone5a_browser_2f597689e0c444e2aa7a8cfa1cf8f189",
+  "databaseTarget": "disposable loopback PostgreSQL 18",
+  "media": "local"
+}

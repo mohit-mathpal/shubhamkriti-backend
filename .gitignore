@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+var/media/
+*.tsbuildinfo
+src/generated/prisma/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+pnpm-debug.log*

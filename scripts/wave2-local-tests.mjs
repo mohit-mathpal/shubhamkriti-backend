@@ -1,0 +1,12 @@
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { parse } from 'dotenv';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const settings=parse(readFileSync(new URL('../.env.postgres-acceptance.local',import.meta.url)));
+const localFile=new URL('../.tmp/wave2-postgres.json',import.meta.url);
+const url=new URL(existsSync(localFile)?JSON.parse(readFileSync(localFile)).url:settings.TEST_POSTGRES_ADMIN_URL);
+if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw Error('Non-loopback test database refused');
+const [command,...args]=process.argv.slice(2);
+const result=spawnSync(process.execPath,[command,...args],{cwd:root,env:{...process.env,TEST_POSTGRES_ADMIN_URL:url.href,TEST_DATABASE_DISPOSABLE:'true',DATABASE_URL:url.href,DIRECT_URL:url.href,NODE_ENV:'test'},stdio:'inherit',windowsHide:true});
+process.exitCode=result.status??1;

@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const workspace=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
+const state=JSON.parse(readFileSync(new URL('../.tmp/wave2-postgres.json',import.meta.url)));
+const directory=path.resolve(state.directory);
+if(path.dirname(directory)!==path.join(workspace,'.tmp')||!/^wave2-postgres-[0-9a-f-]{36}$/.test(path.basename(directory)))throw Error('Refusing to stop an unverified PostgreSQL directory');
+const url=new URL(state.url);if(url.hostname!=='127.0.0.1'||Number(url.port)!==state.port)throw Error('Refusing a non-disposable database target');
+const result=spawnSync('C:/Program Files/PostgreSQL/18/bin/pg_ctl.exe',['-D',directory,'-m','fast','-w','stop'],{windowsHide:true,stdio:'inherit'});
+if(result.status!==0)process.exit(result.status??1);
+console.log('Stopped only the PostgreSQL cluster created for Wave 2 validation.');

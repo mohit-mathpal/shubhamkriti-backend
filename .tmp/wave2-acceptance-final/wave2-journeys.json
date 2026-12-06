@@ -1,0 +1,56 @@
+{
+  "provider": "MOCKED; no Razorpay sandbox claims",
+  "steps": [
+    {
+      "name": "J1 successful full payment from guest cart/checkout through verified Backend, Admin and one notification",
+      "status": "PASS",
+      "durationMs": 88784
+    },
+    {
+      "name": "J2 failed provider payment then safe successful retry on same order",
+      "status": "PASS",
+      "durationMs": 19784
+    },
+    {
+      "name": "J3 browser closes after capture before callback, reopen recovers",
+      "status": "PASS",
+      "durationMs": 67658
+    },
+    {
+      "name": "J4 interrupted verification remains uncertain and manual provider refresh recovers",
+      "status": "PASS",
+      "durationMs": 22462
+    },
+    {
+      "name": "J5 partial refund review, provider pending then processed, visible to customer",
+      "status": "PASS",
+      "durationMs": 53573
+    },
+    {
+      "name": "J6 full remaining refund, no new collection and commercial order preserved",
+      "status": "PASS",
+      "durationMs": 68152
+    },
+    {
+      "name": "J7 refund limit, customer ownership and staff refund permissions enforced",
+      "status": "PASS",
+      "durationMs": 43844
+    },
+    {
+      "name": "J8 full-payment-only API rejects advance, percentage, partial and balance inputs; partial captures cannot settle",
+      "status": "PASS",
+      "durationMs": 34101
+    },
+    {
+      "name": "J9 refund keeps independently cancelled commercial status and inventory",
+      "status": "PASS",
+      "durationMs": 54107
+    },
+    {
+      "name": "J10 captured non-payable order preserved, reconciliation visible and audited review never resurrects",
+      "status": "FAIL",
+      "category": "AssertionError"
+    }
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,907 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CategoryStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum MetalCategory {
+  GOLD_9K
+  GOLD_18K
+  GOLD_22K
+  GOLD_24K
+  SILVER
+}
+
+enum MetalFamily {
+  GOLD
+  SILVER
+}
+
+enum FulfilmentType {
+  READY_TO_SHIP
+  MADE_TO_ORDER
+  BOTH
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum WeightUnit {
+  MILLIGRAM
+  GRAM
+  KILOGRAM
+  TROY_OUNCE
+  CARAT
+}
+
+enum PricingMode {
+  FIXED
+  DYNAMIC
+}
+
+enum MakingChargeMethod {
+  FIXED_PER_PIECE
+  PER_GRAM
+  PERCENTAGE_OF_METAL_VALUE
+}
+
+enum PriceComponentType {
+  STONE
+  LABOUR
+  OTHER
+}
+
+enum InventoryMovementType {
+  STOCK_IN
+  STOCK_OUT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RESERVATION
+  RESERVATION_RELEASE
+  SALE
+}
+
+enum InventoryReservationStatus {
+  ACTIVE
+  RELEASED
+  CONSUMED
+  EXPIRED
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum CartStatus {
+  ACTIVE
+  CHECKED_OUT
+}
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+enum FulfilmentMethod {
+  SHOWROOM_PICKUP
+  HOME_DELIVERY
+}
+
+enum AuthAccountStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum AuthSubjectType {
+  ADMIN
+  CUSTOMER
+}
+
+enum OtpPurpose {
+  LOGIN
+  REGISTER
+}
+
+model Customer {
+  id               String            @id @default(uuid()) @db.Uuid
+  firstName        String            @db.VarChar(100)
+  lastName         String            @db.VarChar(100)
+  email            String?           @db.VarChar(320)
+  phone            String?           @db.VarChar(16)
+  phoneVerifiedAt  DateTime?         @db.Timestamptz(3)
+  emailVerifiedAt  DateTime?         @db.Timestamptz(3)
+  status           CustomerStatus    @default(ACTIVE)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  addresses        CustomerAddress[]
+  carts            Cart[]
+  orders           Order[]
+  account          CustomerAccount?
+  guestOrderClaims GuestOrderClaim[]
+
+  // Contacts are intentionally indexed but not unique: family members may
+  // share an email address or phone number, and neither field defines identity.
+  @@index([email])
+  @@index([phone])
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model AdminUser {
+  id                  String               @id @default(uuid()) @db.Uuid
+  email               String               @unique @db.VarChar(320)
+  passwordHash        String               @db.Text
+  name                String               @db.VarChar(200)
+  status              AuthAccountStatus    @default(ACTIVE)
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
+  lastLoginAt         DateTime?            @db.Timestamptz(3)
+  roles               AdminUserRole[]      @relation("AdminUserRoles")
+  roleAssignments     AdminUserRole[]      @relation("RoleAssignmentActor")
+  sessions            AuthSession[]
+  passwordResetTokens PasswordResetToken[]
+  auditEvents         AuthAuditEvent[]     @relation("AuditActorAdmin")
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model CustomerAccount {
+  id                  String                       @id @default(uuid()) @db.Uuid
+  customerId          String                       @unique @db.Uuid
+  phoneNumber         String?                      @unique @db.VarChar(16)
+  loginEmail          String?                      @unique @db.VarChar(320)
+  passwordHash        String?                      @db.Text
+  status              AuthAccountStatus            @default(ACTIVE)
+  createdAt           DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                     @updatedAt @db.Timestamptz(3)
+  lastLoginAt         DateTime?                    @db.Timestamptz(3)
+  customer            Customer                     @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sessions            AuthSession[]
+  auditEvents         AuthAuditEvent[]             @relation("AuditActorCustomer")
+  passwordResetTokens CustomerPasswordResetToken[]
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique @db.VarChar(80)
+  name        String           @db.VarChar(120)
+  description String?          @db.Text
+  isSystem    Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  permissions RolePermission[]
+  users       AdminUserRole[]
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique @db.VarChar(120)
+  description String           @db.Text
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model AdminUserRole {
+  adminUserId       String     @db.Uuid
+  roleId            String     @db.Uuid
+  assignedAt        DateTime   @default(now()) @db.Timestamptz(3)
+  assignedByAdminId String?    @db.Uuid
+  adminUser         AdminUser  @relation("AdminUserRoles", fields: [adminUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  role              Role       @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  assignedBy        AdminUser? @relation("RoleAssignmentActor", fields: [assignedByAdminId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@id([adminUserId, roleId])
+  @@index([roleId])
+  @@index([assignedByAdminId])
+}
+
+model AuthSession {
+  id                String                @id @default(uuid()) @db.Uuid
+  sessionIdentifier String                @unique @default(uuid()) @db.Uuid
+  subjectType       AuthSubjectType
+  adminUserId       String?               @db.Uuid
+  customerAccountId String?               @db.Uuid
+  refreshTokenHash  Bytes                 @unique @db.ByteA
+  tokenFamilyId     String                @db.Uuid
+  deviceInfo        String?               @db.VarChar(300)
+  ipAddress         String?               @db.Inet
+  userAgent         String?               @db.VarChar(500)
+  expiresAt         DateTime              @db.Timestamptz(3)
+  revokedAt         DateTime?             @db.Timestamptz(3)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  lastUsedAt        DateTime              @default(now()) @db.Timestamptz(3)
+  adminUser         AdminUser?            @relation(fields: [adminUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customerAccount   CustomerAccount?      @relation(fields: [customerAccountId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  rotatedTokens     RotatedRefreshToken[]
+  auditEvents       AuthAuditEvent[]
+
+  @@index([adminUserId, expiresAt])
+  @@index([customerAccountId, expiresAt])
+  @@index([tokenFamilyId])
+  @@index([expiresAt, revokedAt])
+}
+
+model RotatedRefreshToken {
+  id        String      @id @default(uuid()) @db.Uuid
+  sessionId String      @db.Uuid
+  tokenHash Bytes       @unique @db.ByteA
+  rotatedAt DateTime    @default(now()) @db.Timestamptz(3)
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([sessionId, rotatedAt(sort: Desc)])
+}
+
+model OtpChallenge {
+  id            String     @id @default(uuid()) @db.Uuid
+  phoneNumber   String     @db.VarChar(16)
+  otpHash       String     @db.Text
+  purpose       OtpPurpose
+  expiresAt     DateTime   @db.Timestamptz(3)
+  consumedAt    DateTime?  @db.Timestamptz(3)
+  invalidatedAt DateTime?  @db.Timestamptz(3)
+  attemptCount  Int        @default(0)
+  requestIpHash Bytes      @db.ByteA
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([phoneNumber, purpose, createdAt(sort: Desc)])
+  @@index([requestIpHash, createdAt(sort: Desc)])
+  @@index([expiresAt, consumedAt])
+}
+
+model RegistrationGrant {
+  id          String     @id @default(uuid()) @db.Uuid
+  phoneNumber String     @db.VarChar(16)
+  purpose     OtpPurpose
+  tokenHash   Bytes      @unique @db.ByteA
+  expiresAt   DateTime   @db.Timestamptz(3)
+  consumedAt  DateTime?  @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([phoneNumber, purpose, expiresAt])
+  @@index([expiresAt, consumedAt])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  adminUserId String    @db.Uuid
+  tokenHash   Bytes     @unique @db.ByteA
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([adminUserId, expiresAt])
+}
+
+model CustomerPasswordResetToken {
+  id                String          @id @default(uuid()) @db.Uuid
+  customerAccountId String          @db.Uuid
+  tokenHash         Bytes           @unique @db.ByteA
+  expiresAt         DateTime        @db.Timestamptz(3)
+  consumedAt        DateTime?       @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([customerAccountId, expiresAt])
+}
+
+model AuthAttempt {
+  id             String   @id @default(uuid()) @db.Uuid
+  kind           String   @db.VarChar(40)
+  identifierHash Bytes    @db.ByteA
+  ipHash         Bytes    @db.ByteA
+  succeeded      Boolean
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([kind, identifierHash, createdAt(sort: Desc)])
+  @@index([kind, ipHash, createdAt(sort: Desc)])
+}
+
+model AuthAuditEvent {
+  id                     String           @id @default(uuid()) @db.Uuid
+  eventType              String           @db.VarChar(100)
+  actorSubjectType       AuthSubjectType?
+  actorAdminUserId       String?          @db.Uuid
+  actorCustomerAccountId String?          @db.Uuid
+  sessionId              String?          @db.Uuid
+  targetType             String?          @db.VarChar(80)
+  targetId               String?          @db.VarChar(200)
+  ipAddress              String?          @db.Inet
+  userAgent              String?          @db.VarChar(500)
+  metadata               Json?
+  createdAt              DateTime         @default(now()) @db.Timestamptz(3)
+  actorAdmin             AdminUser?       @relation("AuditActorAdmin", fields: [actorAdminUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  actorCustomer          CustomerAccount? @relation("AuditActorCustomer", fields: [actorCustomerAccountId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  session                AuthSession?     @relation(fields: [sessionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([eventType, createdAt(sort: Desc)])
+  @@index([actorAdminUserId, createdAt(sort: Desc)])
+  @@index([actorCustomerAccountId, createdAt(sort: Desc)])
+  @@index([targetType, targetId, createdAt(sort: Desc)])
+}
+
+model CustomerAddress {
+  id             String   @id @default(uuid()) @db.Uuid
+  customerId     String   @db.Uuid
+  label          String?  @db.VarChar(50)
+  recipientName  String   @db.VarChar(200)
+  recipientPhone String   @db.VarChar(16)
+  addressLine1   String   @db.VarChar(200)
+  addressLine2   String?  @db.VarChar(200)
+  landmark       String?  @db.VarChar(200)
+  locality       String   @db.VarChar(120)
+  city           String   @db.VarChar(120)
+  district       String?  @db.VarChar(120)
+  state          String   @db.VarChar(120)
+  postalCode     String   @db.VarChar(20)
+  countryCode    String   @default("IN") @db.Char(2)
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  // The migration adds a partial unique index for one default per customer.
+  @@index([customerId, isActive, createdAt(sort: Desc)])
+}
+
+model Category {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String         @unique
+  description String?        @db.Text
+  parentId    String?        @db.Uuid
+  status      CategoryStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  parent      Category?      @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  children    Category[]     @relation("CategoryHierarchy")
+  products    Product[]
+
+  @@index([parentId, status])
+}
+
+model JewelleryGroup {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String
+  slug         String         @unique
+  description  String?        @db.Text
+  status       CategoryStatus @default(ACTIVE)
+  displayOrder Int            @default(0)
+  metalFamily  MetalFamily?
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @db.Timestamptz(3)
+  products     Product[]
+
+  @@index([status, displayOrder])
+}
+
+model Product {
+  id               String                   @id @default(uuid()) @db.Uuid
+  categoryId       String                   @db.Uuid
+  name             String
+  slug             String                   @unique
+  description      String                   @db.Text
+  metalCategory    MetalCategory
+  fulfilmentType   FulfilmentType
+  status           ProductStatus            @default(DRAFT)
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                 @updatedAt @db.Timestamptz(3)
+  category         Category                 @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jewelleryGroups  JewelleryGroup[]
+  media            ProductMedia[]
+  variants         ProductVariant[]
+  options          ProductOption[]
+  statusHistory    ProductStatusHistory[]
+  /// The migration enforces exactly one rule by transaction commit.
+  makingChargeRule ProductMakingChargeRule?
+  orderItems       OrderItem[]
+
+  @@index([categoryId, status])
+  @@index([metalCategory, status])
+}
+
+enum MediaStorageProvider {
+  local
+  cloudinary
+}
+
+enum MediaProcessingStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum CloudinaryDeliveryType {
+  authenticated
+  upload
+}
+
+model ProductMedia {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  productId          String                  @db.Uuid
+  mediaUrl           String                  @db.Text
+  mediaType          MediaType
+  altText            String
+  displayOrder       Int                     @default(0)
+  isPrimary          Boolean                 @default(false)
+  storageProvider    MediaStorageProvider    @default(local)
+  cloudinaryPublicId String?                 @unique @db.Text
+  cloudinaryAssetId  String?                 @unique @db.Text
+  version            Int?
+  deliveryType       CloudinaryDeliveryType?
+  width              Int?
+  height             Int?
+  format             String?                 @db.VarChar(10)
+  byteSize           Int?
+  processingStatus   MediaProcessingStatus   @default(READY)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                @updatedAt @db.Timestamptz(3)
+  product            Product                 @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([productId, displayOrder])
+  @@index([storageProvider, deliveryType])
+}
+
+model ProductVariant {
+  id               String                   @id @default(uuid()) @db.Uuid
+  productId        String                   @db.Uuid
+  sku              String                   @unique
+  netMetalWeight   Decimal                  @db.Decimal(18, 6)
+  weightUnit       WeightUnit
+  isDefault        Boolean                  @default(false)
+  isActive         Boolean                  @default(true)
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                 @updatedAt @db.Timestamptz(3)
+  product          Product                  @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  optionSelections VariantOptionSelection[]
+  /// The migration enforces exactly one pricing row by transaction commit.
+  pricing          VariantPricing?
+  priceComponents  VariantPriceComponent[]
+  stones           VariantStone[]
+  inventory        Inventory?
+  cartItems        CartItem[]
+  orderItems       OrderItem[]
+
+  // Required as the parent key for the composite selection foreign key.
+  @@unique([id, productId])
+  @@index([productId, isActive])
+}
+
+model Inventory {
+  id               String                 @id @default(uuid()) @db.Uuid
+  variantId        String                 @unique @db.Uuid
+  quantityOnHand   Int                    @default(0)
+  quantityReserved Int                    @default(0)
+  createdAt        DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @db.Timestamptz(3)
+  variant          ProductVariant         @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  movements        InventoryMovement[]
+  reservations     InventoryReservation[]
+
+  /// Available quantity is derived as quantityOnHand - quantityReserved.
+}
+
+model InventoryMovement {
+  id             String                @id @default(uuid()) @db.Uuid
+  inventoryId    String                @db.Uuid
+  movementType   InventoryMovementType
+  quantity       Int
+  quantityBefore Int
+  quantityAfter  Int
+  referenceType  String?
+  referenceId    String?
+  reason         String?               @db.Text
+  actorStaffId   String?               @db.Uuid
+  createdAt      DateTime              @default(now()) @db.Timestamptz(3)
+  inventory      Inventory             @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  /// quantityBefore/quantityAfter refer to reserved stock for reservation
+  /// movement types and physical on-hand stock for every other movement type.
+
+  @@index([inventoryId, createdAt(sort: Desc)])
+  @@index([referenceType, referenceId])
+}
+
+model InventoryReservation {
+  id            String                     @id @default(uuid()) @db.Uuid
+  inventoryId   String                     @db.Uuid
+  quantity      Int
+  status        InventoryReservationStatus @default(ACTIVE)
+  referenceType String
+  referenceId   String?
+  expiresAt     DateTime                   @db.Timestamptz(3)
+  createdAt     DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime                   @updatedAt @db.Timestamptz(3)
+  releasedAt    DateTime?                  @db.Timestamptz(3)
+  orderItemId   String?                    @unique @db.Uuid
+  inventory     Inventory                  @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orderItem     OrderItem?                 @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([inventoryId, status, expiresAt])
+  @@index([referenceType, referenceId])
+}
+
+model ProductOption {
+  id        String               @id @default(uuid()) @db.Uuid
+  productId String               @db.Uuid
+  name      String
+  product   Product              @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  values    ProductOptionValue[]
+
+  // Required as the parent key for ProductOptionValue's scoped relation.
+  // Case-insensitive name uniqueness is enforced by a PostgreSQL expression index.
+  @@unique([id, productId])
+}
+
+model ProductOptionValue {
+  id         String                   @id @default(uuid()) @db.Uuid
+  optionId   String                   @db.Uuid
+  productId  String                   @db.Uuid
+  value      String
+  option     ProductOption            @relation(fields: [optionId, productId], references: [id, productId], onDelete: Cascade, onUpdate: Cascade)
+  selections VariantOptionSelection[]
+
+  // Required as the parent key for the selection's scoped value relation.
+  // Case-insensitive value uniqueness is enforced by a PostgreSQL expression index.
+  @@unique([id, optionId, productId])
+  @@index([optionId, productId])
+}
+
+model VariantOptionSelection {
+  id            String             @id @default(uuid()) @db.Uuid
+  variantId     String             @db.Uuid
+  productId     String             @db.Uuid
+  optionId      String             @db.Uuid
+  optionValueId String             @db.Uuid
+  variant       ProductVariant     @relation(fields: [variantId, productId], references: [id, productId], onDelete: Cascade, onUpdate: Cascade)
+  optionValue   ProductOptionValue @relation(fields: [optionValueId, optionId, productId], references: [id, optionId, productId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([variantId, optionId])
+  @@index([optionValueId, optionId, productId])
+}
+
+model ProductStatusHistory {
+  id             String        @id @default(uuid()) @db.Uuid
+  productId      String        @db.Uuid
+  previousStatus ProductStatus
+  newStatus      ProductStatus
+  changedAt      DateTime      @default(now()) @db.Timestamptz(3)
+  product        Product       @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([productId, changedAt(sort: Desc)])
+}
+
+model MetalRate {
+  id                String        @id @default(uuid()) @db.Uuid
+  metalCategory     MetalCategory
+  rateAmount        Decimal       @db.Decimal(19, 6)
+  currencyCode      String        @default("INR") @db.Char(3)
+  basisWeight       Decimal       @db.Decimal(18, 6)
+  basisUnit         WeightUnit
+  effectiveAt       DateTime      @db.Timestamptz(3)
+  recordedAt        DateTime      @default(now()) @db.Timestamptz(3)
+  recordedByStaffId String?       @db.Uuid
+  note              String?       @db.Text
+
+  @@unique([metalCategory, currencyCode, effectiveAt])
+}
+
+model VariantPricing {
+  id                String         @id @default(uuid()) @db.Uuid
+  variantId         String         @unique @db.Uuid
+  pricingMode       PricingMode
+  currencyCode      String         @default("INR") @db.Char(3)
+  fixedSellingPrice Decimal?       @db.Decimal(19, 4)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  variant           ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+}
+
+model ProductMakingChargeRule {
+  id           String             @id @default(uuid()) @db.Uuid
+  productId    String             @unique @db.Uuid
+  method       MakingChargeMethod
+  chargeValue  Decimal            @db.Decimal(19, 6)
+  currencyCode String             @default("INR") @db.Char(3)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
+  product      Product            @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+}
+
+model VariantPriceComponent {
+  id            String             @id @default(uuid()) @db.Uuid
+  variantId     String             @db.Uuid
+  componentType PriceComponentType
+  name          String
+  amount        Decimal            @db.Decimal(19, 4)
+  currencyCode  String             @default("INR") @db.Char(3)
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @db.Timestamptz(3)
+  variant       ProductVariant     @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([variantId])
+}
+
+model VariantStone {
+  id               String                @id @default(uuid()) @db.Uuid
+  variantId        String                @db.Uuid
+  stoneType        String
+  quantity         Int?
+  isCatalogueStone Boolean               @default(false)
+  totalStoneWeight Decimal?              @db.Decimal(18, 6)
+  weightUnit       WeightUnit?
+  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @db.Timestamptz(3)
+  variant          ProductVariant        @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  diamond          DiamondSpecification?
+
+  @@index([variantId])
+}
+
+model DiamondSpecification {
+  id                      String       @id @default(uuid()) @db.Uuid
+  variantStoneId          String       @unique @db.Uuid
+  cut                     String
+  colour                  String
+  clarity                 String
+  certificationAuthority  String
+  certificateNumber       String
+  otherGradingInformation String?      @db.Text
+  variantStone            VariantStone @relation(fields: [variantStoneId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([certificationAuthority, certificateNumber])
+}
+
+model Cart {
+  id                    String                         @id @default(uuid()) @db.Uuid
+  publicId              String                         @unique @default(uuid()) @db.Uuid
+  guestTokenHash        Bytes?                         @unique @db.ByteA
+  customerId            String?                        @db.Uuid
+  expiresAt             DateTime                       @db.Timestamptz(3)
+  status                CartStatus                     @default(ACTIVE)
+  checkedOutAt          DateTime?                      @db.Timestamptz(3)
+  createdAt             DateTime                       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                       @updatedAt @db.Timestamptz(3)
+  customer              Customer?                      @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  items                 CartItem[]
+  order                 Order?
+  priceAcknowledgements CheckoutPriceAcknowledgement[]
+
+  // The migrations enforce exactly one owner and one ACTIVE cart per customer.
+  @@index([expiresAt, id])
+}
+
+model CartItem {
+  id        String         @id @default(uuid()) @db.Uuid
+  publicId  String         @unique @default(uuid()) @db.Uuid
+  cartId    String         @db.Uuid
+  variantId String         @db.Uuid
+  quantity  Int
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([cartId, variantId])
+  @@index([variantId])
+}
+
+model Order {
+  id                     String           @id @default(uuid()) @db.Uuid
+  publicId               String           @unique @default(uuid()) @db.Uuid
+  cartId                 String           @unique @db.Uuid
+  customerId             String?          @db.Uuid
+  status                 OrderStatus      @default(AWAITING_PAYMENT)
+  paymentStatus          PaymentStatus    @default(UNPAID)
+  fulfilmentMethod       FulfilmentMethod
+  recipientName          String           @db.VarChar(200)
+  email                  String?          @db.VarChar(320)
+  phone                  String           @db.VarChar(16)
+  addressLine1           String?          @db.VarChar(200)
+  addressLine2           String?          @db.VarChar(200)
+  landmark               String?          @db.VarChar(200)
+  locality               String?          @db.VarChar(120)
+  city                   String?          @db.VarChar(120)
+  district               String?          @db.VarChar(120)
+  state                  String?          @db.VarChar(120)
+  postalCode             String?          @db.VarChar(20)
+  countryCode            String?          @db.Char(2)
+  currencyCode           String           @default("INR") @db.Char(3)
+  subtotal               Decimal          @db.Decimal(19, 2)
+  total                  Decimal          @db.Decimal(19, 2)
+  idempotencyKey         String           @db.Uuid
+  idempotencyRequestHash Bytes            @db.ByteA
+  expiresAt              DateTime         @db.Timestamptz(3)
+  reservationExpiresAt   DateTime?        @db.Timestamptz(3)
+  createdAt              DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime         @updatedAt @db.Timestamptz(3)
+  cart                   Cart             @relation(fields: [cartId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  customer               Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  items                  OrderItem[]
+  guestClaim             GuestOrderClaim?
+  paymentOrder           PaymentOrder?
+  commerceNotifications  CommerceNotification[]
+  // The migration adds a partial (expiresAt, id) index for unpaid awaiting orders.
+
+  @@unique([cartId, idempotencyKey])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([customerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, reservationExpiresAt])
+}
+
+// Ownership evidence for guest receipts is additive. Historical Order rows,
+// including terminal orders, retain their existing immutable customer snapshot.
+model GuestOrderClaim {
+  orderId    String   @id @db.Uuid
+  customerId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([customerId, orderId])
+}
+
+model CheckoutPriceAcknowledgement {
+  id          String   @id @default(uuid()) @db.Uuid
+  cartId      String   @db.Uuid
+  tokenHash   Bytes    @unique @db.ByteA
+  pricingHash Bytes    @db.ByteA
+  expiresAt   DateTime @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  cart        Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([cartId, expiresAt])
+}
+
+model OrderItem {
+  id               String                @id @default(uuid()) @db.Uuid
+  orderId          String                @db.Uuid
+  productId        String?               @db.Uuid
+  variantId        String?               @db.Uuid
+  productName      String                @db.VarChar(200)
+  sku              String                @db.VarChar(100)
+  variantDisplay   Json
+  metalCategory    MetalCategory
+  netMetalWeight   Decimal               @db.Decimal(18, 6)
+  weightUnit       WeightUnit
+  fulfilmentType   FulfilmentType
+  quantity         Int
+  unitPrice        Decimal               @db.Decimal(19, 2)
+  lineTotal        Decimal               @db.Decimal(19, 2)
+  pricingBreakdown Json
+  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
+  order            Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  product          Product?              @relation(fields: [productId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  variant          ProductVariant?       @relation(fields: [variantId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reservation      InventoryReservation?
+
+  @@index([orderId, id])
+  @@index([productId])
+  @@index([variantId])
+}
+model PaymentOrder {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @unique @db.Uuid
+  keyId String @db.VarChar(100)
+  providerOrderId String? @unique @db.VarChar(100)
+  amountPaise Int
+  currency String @default("INR") @db.VarChar(3)
+  creationStatus String @default("CREATING") @db.VarChar(32)
+  settledPaymentId String? @unique @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  attempts PaymentAttempt[]
+  exceptions PaymentException[]
+}
+model PaymentAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  paymentOrderId String @db.Uuid
+  attemptNumber Int
+  idempotencyKey String @db.Uuid
+  providerPaymentId String? @unique @db.VarChar(100)
+  amountPaise Int
+  currency String @default("INR") @db.VarChar(3)
+  status String @default("CREATED") @db.VarChar(32)
+  providerStatus String? @db.VarChar(40)
+  providerAmountPaise Int?
+  providerCurrency String? @db.VarChar(10)
+  providerOrderId String? @db.VarChar(100)
+  method String? @db.VarChar(40)
+  failureCode String? @db.VarChar(100)
+  failureDescription String? @db.VarChar(200)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  capturedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  paymentOrder PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict)
+  refunds PaymentRefund[]
+  @@unique([paymentOrderId, attemptNumber])
+  @@unique([paymentOrderId, idempotencyKey])
+  @@index([status, createdAt(sort: Desc)])
+}
+model PaymentRefund {
+  id String @id @default(uuid()) @db.Uuid
+  paymentId String @db.Uuid
+  idempotencyKey String @unique @db.Uuid
+  providerRefundId String? @unique @db.VarChar(100)
+  amountPaise Int
+  reason String @db.VarChar(500)
+  initiatedBy String? @db.Uuid
+  status String @default("REQUESTED") @db.VarChar(32)
+  providerStatus String? @db.VarChar(40)
+  failureDescription String? @db.VarChar(200)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  payment PaymentAttempt @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  @@index([paymentId, createdAt])
+  @@index([status, createdAt])
+}
+model PaymentException {
+  id String @id @default(uuid()) @db.Uuid
+  paymentOrderId String @db.Uuid
+  deduplicationKey String @unique @db.VarChar(200)
+  code String @db.VarChar(80)
+  status String @default("OPEN") @db.VarChar(20)
+  resolutionReason String? @db.VarChar(500)
+  resolvedBy String? @db.Uuid
+  resolvedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  paymentOrder PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict)
+  @@index([status, createdAt])
+}
+model CommerceNotification {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  deduplicationKey String @unique @db.VarChar(200)
+  kind String @db.VarChar(60)
+  status String @default("QUEUED") @db.VarChar(32)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@index([status, nextAttemptAt])
+}
