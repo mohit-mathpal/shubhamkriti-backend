@@ -2,6 +2,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { configureApplication } from './../src/app.setup.js';
+import { CommerceNotificationWorker } from '../src/features/payments/commerce-notification.worker.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 
 describe('Application (e2e)', () => {
@@ -16,6 +17,8 @@ describe('Application (e2e)', () => {
     process.env.DATABASE_URL =
       'postgresql://test_user:test_password@pooler.example.com/test_database?sslmode=require';
     vi.stubEnv('CORS_ORIGINS', '');
+    vi.stubEnv('OTP_DELIVERY_ADAPTER', 'disabled');
+    vi.stubEnv('PASSWORD_RESET_DELIVERY_ADAPTER', 'disabled');
     process.env.INVENTORY_RESERVATION_EXPIRY_ENABLED = 'false';
     process.env.ORDER_EXPIRY_ENABLED = 'false';
     process.env.CART_CLEANUP_ENABLED = 'false';
@@ -99,6 +102,30 @@ describe('Application (e2e)', () => {
       .expect(200);
 
     expect(response.headers).not.toHaveProperty('access-control-allow-origin');
+  });
+
+  it('rejects phone OTP requests and verification when delivery is disabled', async () => {
+    const input = { phoneNumber: '+15551234567', purpose: 'LOGIN' };
+    await request(app.getHttpServer())
+      .post('/api/v1/customer/auth/request-otp')
+      .send(input)
+      .expect(503);
+    await request(app.getHttpServer())
+      .post('/api/v1/customer/auth/verify-otp')
+      .send({ ...input, otp: '123456' })
+      .expect(503);
+  });
+
+  it('pauses recovery requests and queued commerce email when delivery is disabled', async () => {
+    for (const domain of ['admin', 'customer']) {
+      await request(app.getHttpServer())
+        .post(`/api/v1/${domain}/auth/forgot-password`)
+        .send({ email: 'fixture@example.com' })
+        .expect(503);
+    }
+    await expect(
+      app.get(CommerceNotificationWorker).deliverOne(),
+    ).resolves.toBe(false);
   });
 
   it('rejects unauthenticated requests to both identity domains', async () => {

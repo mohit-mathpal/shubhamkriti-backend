@@ -152,6 +152,8 @@ export class AdminAuthService {
     context: RequestContext,
   ): Promise<{ accepted: true }> {
     const email = normalizeEmail(emailInput);
+    // Configuration failures are identical for known and unknown accounts.
+    this.resetDelivery.assertAvailable();
     await this.limitPasswordReset(
       'PASSWORD_RESET_REQUEST',
       email,
@@ -159,8 +161,6 @@ export class AdminAuthService {
       5,
       3600,
     );
-    // Configuration failures are identical for known and unknown accounts.
-    this.resetDelivery.assertAvailable();
     const admin = await this.prisma.adminUser.findUnique({ where: { email } });
     if (admin?.status === 'ACTIVE') {
       const rawToken = this.tokens.generateOpaqueToken();

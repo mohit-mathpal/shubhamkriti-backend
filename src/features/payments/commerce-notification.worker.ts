@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
+import { DeliveryAdapter } from '../../config/environment.validation.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   DevelopmentDeliveryService,
@@ -26,6 +27,11 @@ export class CommerceNotificationWorker {
     }
   }
   async deliverOne() {
+    const adapter = this.config.get<DeliveryAdapter>(
+      'PASSWORD_RESET_DELIVERY_ADAPTER',
+    );
+    if (adapter === DeliveryAdapter.Disabled) return false;
+
     return this.prisma.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<
@@ -37,9 +43,6 @@ export class CommerceNotificationWorker {
           include: { order: true },
         });
         let status: string;
-        const adapter = this.config.get<string>(
-          'PASSWORD_RESET_DELIVERY_ADAPTER',
-        );
         if (!job.order.email) status = 'SKIPPED_NO_EMAIL';
         else if (
           job.attempts >= 10 ||
@@ -57,7 +60,7 @@ export class CommerceNotificationWorker {
                   : 'Refund could not be processed';
           const text = `${title} for order ${job.order.publicId}. View your order for current payment and refund history. Commercial fulfilment status is shown separately.`;
           try {
-            if (adapter === 'development') {
+            if (adapter === DeliveryAdapter.Development) {
               await this.development.deliverCommerce(
                 job.order.email,
                 title,
@@ -65,7 +68,7 @@ export class CommerceNotificationWorker {
                 job.deduplicationKey,
               );
               status = 'DEVELOPMENT_ACCEPTED';
-            } else if (adapter === 'resend') {
+            } else if (adapter === DeliveryAdapter.Resend) {
               await this.resend.deliverCommerce(
                 job.order.email,
                 title,

@@ -139,6 +139,7 @@ export class OtpService {
     purpose: OtpPurpose,
     context: RequestContext,
   ): Promise<string> {
+    this.delivery.assertAvailable();
     const phoneNumber = normalizePhone(rawPhone);
     const result = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`

@@ -14,6 +14,21 @@ const validEnvironment = {
     'postgresql://test_user:test_password@pooler.example.com/test_database?sslmode=require',
 };
 
+const productionEnvironment = {
+  ...validEnvironment,
+  NODE_ENV: 'production',
+  JWT_ACCESS_SECRET: 'production-access-secret-at-least-32-characters',
+  AUTH_HASH_PEPPER: 'production-auth-pepper-at-least-32-characters',
+};
+
+const productionEmailEnvironment = {
+  ...productionEnvironment,
+  PASSWORD_RESET_DELIVERY_ADAPTER: 'resend',
+  RESEND_API_KEY: 're_test_key',
+  RESEND_FROM_EMAIL: 'Security <security@example.com>',
+  PASSWORD_RESET_URL_BASE: 'https://admin.example.com/reset-password',
+};
+
 describe('validateEnvironment', () => {
   it('allows an omitted or blank CORS allowlist', () => {
     expect(validateEnvironment(validEnvironment).CORS_ORIGINS).toBe('');
@@ -253,40 +268,71 @@ describe('validateEnvironment', () => {
     ).toThrow('Environment validation failed');
   });
 
-  it('rejects placeholder and development delivery in production', () => {
-    const production = {
-      ...validEnvironment,
-      NODE_ENV: 'production',
-      JWT_ACCESS_SECRET: 'production-access-secret-at-least-32-characters',
-      AUTH_HASH_PEPPER: 'production-auth-pepper-at-least-32-characters',
-    };
-    expect(() =>
+  it('defaults to disabled phone OTP in production without Twilio settings', () => {
+    expect(validateEnvironment(productionEmailEnvironment)).toMatchObject({
+      OTP_DELIVERY_ADAPTER: 'disabled',
+      PASSWORD_RESET_DELIVERY_ADAPTER: 'resend',
+    });
+    expect(
       validateEnvironment({
-        ...production,
-        OTP_DELIVERY_ADAPTER: 'external',
-        PASSWORD_RESET_DELIVERY_ADAPTER: 'external',
-      }),
-    ).toThrow('production OTP delivery requires the twilio adapter');
-    expect(() => validateEnvironment(production)).toThrow(
-      'production OTP delivery requires the twilio adapter',
-    );
+        ...productionEmailEnvironment,
+        OTP_DELIVERY_ADAPTER: 'disabled',
+      }).OTP_DELIVERY_ADAPTER,
+    ).toBe('disabled');
   });
 
-  it('requires and accepts complete production provider configuration', () => {
+  it.each(['development', 'external'])(
+    'rejects the %s OTP adapter in production',
+    (adapter) => {
+      expect(() =>
+        validateEnvironment({
+          ...productionEmailEnvironment,
+          OTP_DELIVERY_ADAPTER: adapter,
+        }),
+      ).toThrow(
+        'production OTP delivery must be disabled or use the twilio adapter',
+      );
+    },
+  );
+
+  it('defaults to disabled email delivery in production without Resend settings', () => {
+    expect(validateEnvironment(productionEnvironment)).toMatchObject({
+      OTP_DELIVERY_ADAPTER: 'disabled',
+      PASSWORD_RESET_DELIVERY_ADAPTER: 'disabled',
+    });
+    expect(
+      validateEnvironment({
+        ...productionEnvironment,
+        PASSWORD_RESET_DELIVERY_ADAPTER: 'disabled',
+      }).PASSWORD_RESET_DELIVERY_ADAPTER,
+    ).toBe('disabled');
+  });
+
+  it('requires Resend settings when production recovery email is enabled', () => {
+    expect(() =>
+      validateEnvironment({
+        ...productionEmailEnvironment,
+        PASSWORD_RESET_DELIVERY_ADAPTER: 'external',
+      }),
+    ).toThrow(
+      'production password-reset delivery must be disabled or use the resend adapter',
+    );
+    expect(() =>
+      validateEnvironment({
+        ...productionEmailEnvironment,
+        RESEND_API_KEY: undefined,
+      }),
+    ).toThrow('production Resend delivery requires');
+  });
+
+  it('requires complete Twilio settings when production phone OTP is enabled', () => {
     const production = {
-      ...validEnvironment,
-      NODE_ENV: 'production',
-      JWT_ACCESS_SECRET: 'production-access-secret-at-least-32-characters',
-      AUTH_HASH_PEPPER: 'production-auth-pepper-at-least-32-characters',
+      ...productionEmailEnvironment,
       OTP_DELIVERY_ADAPTER: 'twilio',
-      PASSWORD_RESET_DELIVERY_ADAPTER: 'resend',
       TWILIO_ACCOUNT_SID: `AC${'a'.repeat(32)}`,
       TWILIO_API_KEY_SID: `SK${'b'.repeat(32)}`,
       TWILIO_API_KEY_SECRET: 'twilio-api-secret',
       TWILIO_FROM_NUMBER: '+15551234567',
-      RESEND_API_KEY: 're_test_key',
-      RESEND_FROM_EMAIL: 'Security <security@example.com>',
-      PASSWORD_RESET_URL_BASE: 'https://admin.example.com/reset-password',
     };
     expect(validateEnvironment(production)).toMatchObject({
       OTP_DELIVERY_ADAPTER: 'twilio',
@@ -295,8 +341,5 @@ describe('validateEnvironment', () => {
     expect(() =>
       validateEnvironment({ ...production, TWILIO_API_KEY_SECRET: undefined }),
     ).toThrow('production Twilio delivery requires');
-    expect(() =>
-      validateEnvironment({ ...production, RESEND_API_KEY: undefined }),
-    ).toThrow('production Resend delivery requires');
   });
 });

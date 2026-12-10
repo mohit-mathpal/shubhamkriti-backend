@@ -22,6 +22,7 @@ export enum NodeEnvironment {
 }
 
 export enum DeliveryAdapter {
+  Disabled = 'disabled',
   Development = 'development',
   External = 'external',
   Twilio = 'twilio',
@@ -463,6 +464,15 @@ export function validateEnvironment(
   config: Record<string, unknown>,
 ): EnvironmentVariables {
   const validatedConfig = plainToInstance(EnvironmentVariables, config);
+  if (validatedConfig.NODE_ENV === NodeEnvironment.Production) {
+    if (config.OTP_DELIVERY_ADAPTER === undefined) {
+      validatedConfig.OTP_DELIVERY_ADAPTER = DeliveryAdapter.Disabled;
+    }
+    if (config.PASSWORD_RESET_DELIVERY_ADAPTER === undefined) {
+      validatedConfig.PASSWORD_RESET_DELIVERY_ADAPTER =
+        DeliveryAdapter.Disabled;
+    }
+  }
   const errors = validateSync(validatedConfig, {
     skipMissingProperties: false,
   });
@@ -517,32 +527,40 @@ export function validateEnvironment(
         'Environment validation failed: production requires a strong AUTH_HASH_PEPPER',
       );
     }
-    if (validatedConfig.OTP_DELIVERY_ADAPTER !== DeliveryAdapter.Twilio) {
+    if (
+      validatedConfig.OTP_DELIVERY_ADAPTER !== DeliveryAdapter.Disabled &&
+      validatedConfig.OTP_DELIVERY_ADAPTER !== DeliveryAdapter.Twilio
+    ) {
       throw new Error(
-        'Environment validation failed: production OTP delivery requires the twilio adapter',
+        'Environment validation failed: production OTP delivery must be disabled or use the twilio adapter',
       );
     }
     if (
-      !validatedConfig.TWILIO_ACCOUNT_SID?.match(/^AC[0-9a-f]{32}$/iu) ||
-      !validatedConfig.TWILIO_API_KEY_SID?.match(/^SK[0-9a-f]{32}$/iu) ||
-      !validatedConfig.TWILIO_API_KEY_SECRET ||
-      !validatedConfig.TWILIO_FROM_NUMBER?.match(/^\+[1-9][0-9]{1,14}$/u)
+      validatedConfig.OTP_DELIVERY_ADAPTER === DeliveryAdapter.Twilio &&
+      (!validatedConfig.TWILIO_ACCOUNT_SID?.match(/^AC[0-9a-f]{32}$/iu) ||
+        !validatedConfig.TWILIO_API_KEY_SID?.match(/^SK[0-9a-f]{32}$/iu) ||
+        !validatedConfig.TWILIO_API_KEY_SECRET ||
+        !validatedConfig.TWILIO_FROM_NUMBER?.match(/^\+[1-9][0-9]{1,14}$/u))
     ) {
       throw new Error(
         'Environment validation failed: production Twilio delivery requires valid account, API key and sender configuration',
       );
     }
     if (
+      validatedConfig.PASSWORD_RESET_DELIVERY_ADAPTER !==
+        DeliveryAdapter.Disabled &&
       validatedConfig.PASSWORD_RESET_DELIVERY_ADAPTER !== DeliveryAdapter.Resend
     ) {
       throw new Error(
-        'Environment validation failed: production password-reset delivery requires the resend adapter',
+        'Environment validation failed: production password-reset delivery must be disabled or use the resend adapter',
       );
     }
     if (
-      !validatedConfig.RESEND_API_KEY ||
-      !validatedConfig.RESEND_FROM_EMAIL ||
-      !validatedConfig.PASSWORD_RESET_URL_BASE
+      validatedConfig.PASSWORD_RESET_DELIVERY_ADAPTER ===
+        DeliveryAdapter.Resend &&
+      (!validatedConfig.RESEND_API_KEY ||
+        !validatedConfig.RESEND_FROM_EMAIL ||
+        !validatedConfig.PASSWORD_RESET_URL_BASE)
     ) {
       throw new Error(
         'Environment validation failed: production Resend delivery requires API key, sender and reset URL configuration',

@@ -310,6 +310,34 @@ Core application variables are listed below.
 
 Omit `CORS_ORIGINS` when both frontends call the API through their servers. The backend disables CORS when the value is empty.
 
+### Railway backend with email sign-in
+
+In the backend service's Variables tab, replace the placeholders below with your own values. Railway supplies `PORT`.
+
+```dotenv
+NODE_ENV=production
+DATABASE_URL=<pooled-postgresql-url>
+JWT_ACCESS_SECRET=<independent-random-secret-at-least-32-characters>
+AUTH_HASH_PEPPER=<independent-random-secret-at-least-32-characters>
+RAZORPAY_MODE=test
+RAZORPAY_KEY_ID=<rzp_test_key_id>
+RAZORPAY_KEY_SECRET=<razorpay-test-key-secret>
+```
+
+`DIRECT_URL` is used by Prisma migration commands. To use Cloudinary for uploads, additionally set `MEDIA_STORAGE_PROVIDER=cloudinary` and the three `CLOUDINARY_*` credentials listed in the media section below.
+
+Password recovery and payment or refund emails are disabled by default in production. To enable email delivery, configure the following values with your verified Resend sender and public frontend URLs.
+
+```dotenv
+PASSWORD_RESET_DELIVERY_ADAPTER=resend
+RESEND_API_KEY=<resend-api-key>
+RESEND_FROM_EMAIL=<verified-resend-sender>
+PASSWORD_RESET_URL_BASE=https://admin.example.com/reset-password
+CUSTOMER_PASSWORD_RESET_URL_BASE=https://shop.example.com/account/reset-password
+```
+
+Production defaults to disabled phone OTP. To offer SMS sign-in, set `OTP_DELIVERY_ADAPTER=twilio`, provide the four `TWILIO_*` settings in `.env.example`, and build the storefront with `NEXT_PUBLIC_ENABLE_PHONE_LOGIN=true`.
+
 Inventory reservation expiry settings are optional and use these defaults:
 
 | Variable                                                   | Default | Purpose                                                     |
@@ -786,9 +814,9 @@ Invalid/expired/reused tokens do not trigger hashing. Hashing keeps the existing
 Argon2 policy. Configuration failures affect all recovery requests; transient
 delivery failures invalidate the undelivered token and return the same accepted
 response as an unknown account. Accepted does not promise email delivery.
-Resend remains the production adapter; its credentials, verified sender and
-PASSWORD_RESET_URL_BASE pointing to the Admin /reset-password route require
-deployment validation. Development uses the existing capture adapter.
+When email delivery is enabled in production, Resend requires credentials, a
+verified sender and PASSWORD_RESET_URL_BASE pointing to the Admin /reset-password
+route. Development uses the existing capture adapter.
 
 Database integration requires an operator-verified empty, disposable loopback
 PostgreSQL 18 service with CREATE DATABASE rights, no production data, no tunnel

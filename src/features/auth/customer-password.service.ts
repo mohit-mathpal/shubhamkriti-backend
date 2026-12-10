@@ -176,8 +176,8 @@ export class CustomerPasswordService {
 
   async forgotPassword(emailInput: string, context: RequestContext) {
     const loginEmail = normalizeEmail(emailInput);
-    await this.limit('CUSTOMER_RESET_REQUEST', loginEmail, context, 5, 3600);
     this.delivery.assertAvailable('customer');
+    await this.limit('CUSTOMER_RESET_REQUEST', loginEmail, context, 5, 3600);
     const account = await this.prisma.customerAccount.findUnique({
       where: { loginEmail },
       include: { customer: { select: { status: true } } },
