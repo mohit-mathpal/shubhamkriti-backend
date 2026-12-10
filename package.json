@@ -20,7 +20,7 @@
     "test:browser:pricing": "node --test browser/pricing-editor-state.test.mjs",
     "test:wave1:api": "node --test browser/customer-identity-api.test.mjs",
     "test:wave1:browser": "node --test browser/customer-identity-journeys.test.mjs",
-    "build": "nest build",
+    "build": "prisma generate && nest build",
     "prisma:generate": "prisma generate",
     "auth:bootstrap": "pnpm build && node dist/features/auth/bootstrap-auth.js",
     "typecheck": "tsc --noEmit",
