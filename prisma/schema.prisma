@@ -13,6 +13,20 @@ enum CategoryStatus {
   INACTIVE
 }
 
+model HomepageImage {
+  slot      String  @id
+  publicId  String? @unique
+  mediaUrl  String?
+  altText   String?
+}
+
+model HomepageImageCleanup {
+  publicId    String   @id
+  deleteAfter DateTime @db.Timestamptz(3)
+
+  @@index([deleteAfter])
+}
+
 enum ProductStatus {
   DRAFT
   ACTIVE

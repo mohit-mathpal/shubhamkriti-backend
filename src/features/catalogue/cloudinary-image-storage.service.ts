@@ -18,6 +18,7 @@ const PUBLIC_ID =
   /^shubhamkriti\/products\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[a-f0-9]{32}$/;
 const CLOUD_KEY =
   /^cloudinary:(shubhamkriti\/products\/[0-9a-f-]{36}\/[a-f0-9]{32})\.(jpg|jpeg|png|webp)$/;
+const HOMEPAGE_PUBLIC_ID = /^shubhamkriti\/homepage\/[a-f0-9]{32}$/;
 type DeliveryType = 'authenticated' | 'upload';
 interface Resource {
   public_id: string;
@@ -146,7 +147,7 @@ export class CloudinaryImageStorage {
   private resource(value: Record<string, unknown>, publicId: string): Resource {
     if (
       value.public_id !== publicId ||
-      !PUBLIC_ID.test(publicId) ||
+      (!PUBLIC_ID.test(publicId) && !HOMEPAGE_PUBLIC_ID.test(publicId)) ||
       typeof value.asset_id !== 'string' ||
       !value.asset_id ||
       !['authenticated', 'upload'].includes(String(value.type)) ||
@@ -179,11 +180,20 @@ export class CloudinaryImageStorage {
     const publicId = `${PREFIX}${productId}/${key.replace(/\.[^.]+$/, '')}`;
     cloudinaryKey(publicId, key.split('.').at(-1)!);
     // Originals start private even for ACTIVE products. Publication happens after DB commit.
+    return this.stored(await this.upload(publicId, data, 'authenticated'));
+  }
+  async putHomepage(publicId: string, data: Buffer) {
+    if (!HOMEPAGE_PUBLIC_ID.test(publicId))
+      throw new Error('Invalid homepage image identity');
+    const image = await this.upload(publicId, data, 'upload');
+    return this.publicUrl(image.version, image.public_id, image.format);
+  }
+  private async upload(publicId: string, data: Buffer, type: DeliveryType) {
     const result = await this.post(
       'upload',
       {
         public_id: publicId,
-        type: 'authenticated',
+        type,
         overwrite: 'false',
         unique_filename: 'false',
         use_filename: 'false',
@@ -191,11 +201,11 @@ export class CloudinaryImageStorage {
       data,
     );
     const resource = this.resource(result!, publicId);
-    if (resource.type !== 'authenticated' || result?.existing === true)
+    if (resource.type !== type || result?.existing === true)
       throw new ServiceUnavailableException(
-        'Cloudinary did not create a private image',
+        'Cloudinary did not create the image',
       );
-    return this.stored(resource);
+    return resource;
   }
   async metadata(key: string): Promise<StoredImage | null> {
     const { publicId } = this.identity(key);
@@ -221,7 +231,14 @@ export class CloudinaryImageStorage {
       image.version! <= 0
     )
       throw new Error('Image is not public');
-    return `https://res.cloudinary.com/${this.cloud}/image/upload/v${image.version}/${image.cloudinaryPublicId}.${image.format}`;
+    return this.publicUrl(
+      image.version!,
+      image.cloudinaryPublicId!,
+      image.format,
+    );
+  }
+  private publicUrl(version: number, publicId: string, format: string) {
+    return `https://res.cloudinary.com/${this.cloud}/image/upload/v${version}/${publicId}.${format}`;
   }
   async get(key: string) {
     const image = await this.metadata(key);
@@ -259,16 +276,24 @@ export class CloudinaryImageStorage {
     }
     // Scope is generated product IDs only, never a client URL. Both types cover interrupted moves.
     for (const type of ['authenticated', 'upload'] as const) {
-      const result = await this.post('destroy', {
-        public_id: publicId,
-        type,
-        invalidate: 'true',
-      });
-      if (!['ok', 'not found'].includes(String(result?.result)))
-        throw new ServiceUnavailableException(
-          'Cloudinary image deletion is pending; please retry',
-        );
+      await this.destroy(publicId, type);
     }
+  }
+  removeHomepage(publicId: string) {
+    if (!HOMEPAGE_PUBLIC_ID.test(publicId))
+      throw new Error('Invalid homepage image identity');
+    return this.destroy(publicId, 'upload');
+  }
+  private async destroy(publicId: string, type: DeliveryType) {
+    const result = await this.post('destroy', {
+      public_id: publicId,
+      type,
+      invalidate: 'true',
+    });
+    if (!['ok', 'not found'].includes(String(result?.result)))
+      throw new ServiceUnavailableException(
+        'Cloudinary image deletion is pending; please retry',
+      );
   }
   async setVisibility(
     key: string,

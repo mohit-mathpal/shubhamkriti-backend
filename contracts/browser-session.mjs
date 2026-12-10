@@ -263,14 +263,17 @@ export function createBrowserSession(options) {
       const inventoryAdjustment = request.method === 'POST' && /^admin\/inventory\/variants\/[a-fA-F0-9-]+\/adjustments$/.test(path);
       const ordersRead = request.method === 'GET' && /^admin\/orders(?:\/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})?$/.test(path);
       const customersRead = request.method === 'GET' && /^admin\/customers(?:\/[a-fA-F0-9-]+(?:\/(?:addresses|orders))?)?$/.test(path);
+      const homepageImages = 'admin/online-store/homepage/images';
+      const homepageImageChange = ['POST', 'DELETE'].includes(request.method) && /^admin\/online-store\/homepage\/images\/[a-z-]+$/.test(path);
+      const onlineStore = homepageImageChange || (request.method === 'GET' && path === homepageImages);
       const customerPath = /^(?:customer\/profile|customer\/addresses(?:\/(?:default|[a-fA-F0-9-]+)(?:\/default)?)?|customer\/orders(?:\/[a-fA-F0-9-]+)?)$/.test(path);
       const receiptClaim = request.method === 'POST' && /^customer\/orders\/[a-fA-F0-9-]+\/claim$/.test(path) && typeof trustedHeaders['x-cart-token'] === 'string';
       const commerce = /^admin\/(?:payments(?:\/[a-fA-F0-9-]+)?|refunds\/[a-fA-F0-9-]+(?:\/refresh)?|payment-exceptions(?:\/[a-fA-F0-9-]+\/resolve)?|orders\/[a-fA-F0-9-]+\/payments(?:\/refresh|\/[a-fA-F0-9-]+\/refunds)?)$/.test(path);
       const customerPayments = /^customer\/orders\/[a-fA-F0-9-]+\/payments(?:\/(?:initiate|verify|refresh))?$/.test(path);
-      const permitted = domain === 'admin' ? (commerce || customersRead || inventoryRead || inventoryAdjustment || ordersRead || /^admin\/(catalogue|pricing|metal-rates|users|roles|permissions)(\/|$)/.test(path) || /^media\//.test(path)) : customerPath || customerPayments || receiptClaim;
+      const permitted = domain === 'admin' ? (commerce || customersRead || inventoryRead || inventoryAdjustment || ordersRead || onlineStore || /^admin\/(catalogue|pricing|metal-rates|users|roles|permissions)(\/|$)/.test(path) || /^media\//.test(path)) : customerPath || customerPayments || receiptClaim;
       if (!permitted) throw new SessionError(404, 'API route is not available');
       const media = /^media\//.test(path) || /^admin\/catalogue\/(?:products\/[^/]+\/media(?:\/|$)|media\/)/.test(path);
-      const deadline = media ? Date.now() + mediaProxyTimeoutMs : commerce || customerPayments ? Date.now() + 45000 : undefined;
+      const deadline = media || homepageImageChange ? Date.now() + mediaProxyTimeoutMs : commerce || customerPayments ? Date.now() + 45000 : undefined;
       const suffix = new URL(request.url).search;
       try {
       const requestBody = request.method === 'GET' ? undefined : await body(request, undefined, deadline ? AbortSignal.any([request.signal, AbortSignal.timeout(Math.max(1, deadline - Date.now()))]) : request.signal);

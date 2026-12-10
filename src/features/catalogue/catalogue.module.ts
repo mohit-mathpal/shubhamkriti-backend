@@ -18,6 +18,11 @@ import {
   ConfiguredImageStorage,
 } from './cloudinary-image-storage.service.js';
 import { MediaLifecycleService } from './media-lifecycle.service.js';
+import { HomepageImagesService } from './homepage-images.service.js';
+import {
+  AdminHomepageImagesController,
+  PublicHomepageImagesController,
+} from './homepage-images.controller.js';
 import { PublicCatalogueService } from './public-catalogue.service.js';
 import {
   PublicCatalogueController,
@@ -30,6 +35,8 @@ import {
     CatalogueController,
     PublicCatalogueController,
     CatalogueImageController,
+    AdminHomepageImagesController,
+    PublicHomepageImagesController,
   ],
   exports: [ImageStorage, CloudinaryImageStorage],
   providers: [
@@ -41,6 +48,7 @@ import {
     LocalImageStorage,
     CloudinaryImageStorage,
     MediaLifecycleService,
+    HomepageImagesService,
     { provide: ImageStorage, useClass: ConfiguredImageStorage },
   ],
 })

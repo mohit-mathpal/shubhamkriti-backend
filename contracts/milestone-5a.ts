@@ -29,6 +29,8 @@ export interface Category { id: string; name: string; slug: string; description:
 export type PublicCategory = Omit<Category, 'status'>;
 export interface CategoryInput { name: string; slug: string; description?: string; parentId?: string | null; status?: 'ACTIVE' | 'INACTIVE' }
 export interface Media { id: string; mediaUrl: string; altText: string; displayOrder: number; isPrimary: boolean; width?: number | null; height?: number | null; storageProvider?: 'local' | 'cloudinary'; processingStatus?: 'PENDING' | 'READY' | 'FAILED' }
+export interface HomepageImage { slot: string; mediaUrl: string | null; altText: string | null }
+export interface AdminHomepageImage extends HomepageImage { section: string; label: string; state: 'default' | 'uploaded' | 'removed' }
 export interface PricingInput { pricingMode: PricingMode; fixedSellingPrice?: string }
 export interface MakingChargeInput { method: MakingChargeMethod; chargeValue: string }
 export interface ComponentInput { componentType: 'STONE' | 'LABOUR' | 'OTHER'; name: string; amount: string }

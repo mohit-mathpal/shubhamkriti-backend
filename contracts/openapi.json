@@ -1666,6 +1666,151 @@
         ]
       }
     },
+    "/api/v1/admin/online-store/homepage/images": {
+      "get": {
+        "operationId": "AdminHomepageImagesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminHomepageImageResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin online store"
+        ]
+      }
+    },
+    "/api/v1/admin/online-store/homepage/images/{slot}": {
+      "post": {
+        "operationId": "AdminHomepageImagesController_upload",
+        "parameters": [
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "altText"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "altText": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageImageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin online store"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminHomepageImagesController_remove",
+        "parameters": [
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageImageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin online store"
+        ]
+      }
+    },
+    "/api/v1/storefront/homepage/images": {
+      "get": {
+        "operationId": "PublicHomepageImagesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HomepageImageResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Homepage images"
+        ]
+      }
+    },
     "/api/v1/admin/auth/login": {
       "post": {
         "operationId": "AdminAuthController_login",
@@ -8381,6 +8526,65 @@
           "fulfilmentType",
           "variants",
           "options"
+        ]
+      },
+      "AdminHomepageImageResponse": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "mediaUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "altText": {
+            "type": "string",
+            "nullable": true
+          },
+          "label": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "default",
+              "uploaded",
+              "removed"
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "mediaUrl",
+          "altText",
+          "label",
+          "section",
+          "state"
+        ]
+      },
+      "HomepageImageResponse": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "mediaUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "altText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "slot",
+          "mediaUrl",
+          "altText"
         ]
       },
       "AdminLoginDto": {
