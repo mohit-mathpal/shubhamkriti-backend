@@ -34,10 +34,12 @@ export function configureApplication(app: NestExpressApplication): void {
       whitelist: true,
     }),
   );
-  app.enableCors({
-    credentials: true,
-    origin: corsOrigins,
-  });
+  if (corsOrigins.length > 0) {
+    app.enableCors({
+      credentials: true,
+      origin: corsOrigins,
+    });
+  }
 
   if (
     config.getOrThrow<NodeEnvironment>('NODE_ENV') !==

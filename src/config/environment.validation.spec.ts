@@ -1,5 +1,8 @@
 import 'reflect-metadata';
-import { validateEnvironment } from './environment.validation.js';
+import {
+  parseCorsOrigins,
+  validateEnvironment,
+} from './environment.validation.js';
 
 const validEnvironment = {
   RAZORPAY_MODE: 'test',
@@ -9,10 +12,32 @@ const validEnvironment = {
   PORT: '4000',
   DATABASE_URL:
     'postgresql://test_user:test_password@pooler.example.com/test_database?sslmode=require',
-  CORS_ORIGINS: 'http://localhost:3000,http://localhost:3001',
 };
 
 describe('validateEnvironment', () => {
+  it('allows an omitted or blank CORS allowlist', () => {
+    expect(validateEnvironment(validEnvironment).CORS_ORIGINS).toBe('');
+    expect(
+      parseCorsOrigins(
+        validateEnvironment({ ...validEnvironment, CORS_ORIGINS: '  ' })
+          .CORS_ORIGINS,
+      ),
+    ).toEqual([]);
+  });
+
+  it('preserves explicit origins and rejects a wildcard', () => {
+    const origins = 'http://localhost:3002, https://shop.example.com';
+    expect(
+      parseCorsOrigins(
+        validateEnvironment({ ...validEnvironment, CORS_ORIGINS: origins })
+          .CORS_ORIGINS,
+      ),
+    ).toEqual(['http://localhost:3002', 'https://shop.example.com']);
+    expect(() =>
+      validateEnvironment({ ...validEnvironment, CORS_ORIGINS: '*' }),
+    ).toThrow('CORS_ORIGINS');
+  });
+
   it('keeps local as the default provider and rejects unsupported providers', () => {
     expect(validateEnvironment(validEnvironment).MEDIA_STORAGE_PROVIDER).toBe(
       'local',

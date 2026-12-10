@@ -298,7 +298,7 @@ and `20261201000000_customer_identity`, respectively. Generating the client alon
 does not apply database migrations. Production migrations require the approved
 deployment process.
 
-The required application variables are:
+Core application variables are listed below.
 
 | Variable       | Required at startup | Purpose                                                                 |
 | -------------- | ------------------- | ----------------------------------------------------------------------- |
@@ -306,7 +306,9 @@ The required application variables are:
 | `PORT`         | Yes                 | Backend HTTP port from 1 through 65535                                  |
 | `DATABASE_URL` | Yes                 | Neon pooled PostgreSQL connection for application runtime               |
 | `DIRECT_URL`   | No                  | Direct PostgreSQL connection reserved for migrations and administration |
-| `CORS_ORIGINS` | Yes                 | Comma-separated, explicit HTTP(S) frontend origins                      |
+| `CORS_ORIGINS` | No                  | Comma-separated HTTP(S) origins for direct browser calls               |
+
+Omit `CORS_ORIGINS` when both frontends call the API through their servers. The backend disables CORS when the value is empty.
 
 Inventory reservation expiry settings are optional and use these defaults:
 

@@ -15,7 +15,7 @@ describe('Application (e2e)', () => {
     process.env.PORT = '4000';
     process.env.DATABASE_URL =
       'postgresql://test_user:test_password@pooler.example.com/test_database?sslmode=require';
-    process.env.CORS_ORIGINS = 'http://localhost:3000,http://localhost:3001';
+    vi.stubEnv('CORS_ORIGINS', '');
     process.env.INVENTORY_RESERVATION_EXPIRY_ENABLED = 'false';
     process.env.ORDER_EXPIRY_ENABLED = 'false';
     process.env.CART_CLEANUP_ENABLED = 'false';
@@ -92,6 +92,15 @@ describe('Application (e2e)', () => {
     }
   });
 
+  it('serves requests without granting cross-origin browser access by default', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/health')
+      .set('Origin', 'https://shop.example.com')
+      .expect(200);
+
+    expect(response.headers).not.toHaveProperty('access-control-allow-origin');
+  });
+
   it('rejects unauthenticated requests to both identity domains', async () => {
     await request(app.getHttpServer()).get('/api/v1/admin/auth/me').expect(401);
     await request(app.getHttpServer())
@@ -100,6 +109,10 @@ describe('Application (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    try {
+      await app?.close();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

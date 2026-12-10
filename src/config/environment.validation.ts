@@ -85,9 +85,11 @@ export class EnvironmentVariables {
   })
   DIRECT_URL?: string;
 
+  @Transform(({ value }: { value: unknown }) =>
+    value === undefined ? '' : value,
+  )
   @IsString()
-  @IsNotEmpty()
-  CORS_ORIGINS!: string;
+  CORS_ORIGINS: string = '';
 
   @Transform(({ value }: { value: unknown }) =>
     value === undefined
@@ -417,6 +419,8 @@ function formatValidationErrors(errors: ValidationError[]): string {
 }
 
 export function parseCorsOrigins(value: string): string[] {
+  if (!value.trim()) return [];
+
   const configuredOrigins = value
     .split(',')
     .map((origin) => origin.trim())
