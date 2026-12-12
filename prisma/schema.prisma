@@ -27,6 +27,32 @@ model HomepageImageCleanup {
   @@index([deleteAfter])
 }
 
+model AtelierTransformation {
+  id          String                      @id @db.Uuid
+  requestHash String
+  name        String
+  email       String
+  phone       String
+  pieces      Json
+  form        String
+  direction   String
+  notes       String
+  createdAt   DateTime                    @default(now()) @db.Timestamptz(3)
+  photos      AtelierTransformationPhoto[]
+
+  @@index([createdAt, id])
+}
+
+model AtelierTransformationPhoto {
+  transformationId String                @db.Uuid
+  position         Int
+  contentType      String
+  bytes            Bytes                 @db.ByteA
+  transformation   AtelierTransformation @relation(fields: [transformationId], references: [id], onDelete: Cascade)
+
+  @@id([transformationId, position])
+}
+
 enum ProductStatus {
   DRAFT
   ACTIVE
