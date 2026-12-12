@@ -1,5 +1,4 @@
 import { PaymentsModule } from './features/payments/payments.module.js';
-import { AtelierModule } from './features/atelier/atelier.module.js';
 import { Module } from '@nestjs/common';
 import { AdminPricingModule } from './features/admin-pricing/admin-pricing.module.js';
 import { ConfigModule } from '@nestjs/config';
@@ -36,7 +35,6 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CheckoutModule,
     OrdersModule,
     PaymentsModule,
-    AtelierModule,
   ],
 })
 export class AppModule {}
