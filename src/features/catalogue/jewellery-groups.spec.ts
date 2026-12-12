@@ -164,9 +164,12 @@ describe('Jewellery discovery', () => {
   it('groups every gold purity and intersects family, group and exact purity filters', () => {
     expect(familyMetals('GOLD')).toEqual([
       'GOLD_9K',
+      'GOLD_14K',
       'GOLD_18K',
       'GOLD_22K',
       'GOLD_24K',
+      'GOLD_MULTI_PURITY',
+      'GOLD_UNSPECIFIED',
     ]);
     expect(
       discoveryFilters({ jewelleryGroupId: diamond.id, metalFamily: 'GOLD' }),

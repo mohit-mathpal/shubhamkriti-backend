@@ -445,8 +445,13 @@ export class CatalogueService {
           throw new BadRequestException(
             'Initial variant must be active and default with no pre-existing option selections',
           );
-        if (new Prisma.Decimal(initialVariant.netMetalWeight).lte(0))
-          throw new BadRequestException('Weight must be positive');
+        if (
+          initialVariant.pricing.pricingMode === 'DYNAMIC' &&
+          new Prisma.Decimal(initialVariant.netMetalWeight).lte(0)
+        )
+          throw new BadRequestException(
+            'Dynamic pricing requires a positive net metal weight',
+          );
         if (
           makingChargeRule.method === 'PERCENTAGE_OF_METAL_VALUE' &&
           new Prisma.Decimal(makingChargeRule.chargeValue).gt(100)

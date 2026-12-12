@@ -8,7 +8,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'node:crypto';
 import { EnvironmentVariables } from '../../config/environment.validation.js';
-import { FulfilmentMethod, Prisma } from '../../generated/prisma/client.js';
+import {
+  FulfilmentMethod,
+  Prisma,
+  type MetalCategory,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CartService, type CartIdentityRow } from '../cart/cart.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
@@ -97,7 +101,7 @@ interface EvaluatedItem extends Omit<
     breakdown: PriceBreakdown | null;
   };
   productId: string;
-  metalCategory: 'GOLD_9K' | 'GOLD_18K' | 'GOLD_22K' | 'GOLD_24K' | 'SILVER';
+  metalCategory: MetalCategory;
   netMetalWeight: Prisma.Decimal;
   weightUnit: 'MILLIGRAM' | 'GRAM' | 'KILOGRAM' | 'TROY_OUNCE' | 'CARAT';
 }

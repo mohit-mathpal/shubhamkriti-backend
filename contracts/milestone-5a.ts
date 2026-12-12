@@ -6,7 +6,7 @@ export type MetalFamily = 'GOLD' | 'SILVER';
 export interface JewelleryGroup { id: string; name: string; slug: string; description: string | null; status: 'ACTIVE' | 'INACTIVE'; displayOrder: number; metalFamily: MetalFamily | null }
 export type PublicJewelleryGroup = Omit<JewelleryGroup, 'status'>;
 export interface JewelleryGroupInput { name: string; slug: string; description?: string; status?: 'ACTIVE' | 'INACTIVE'; displayOrder?: number; metalFamily?: MetalFamily | null }
-export type MetalCategory = 'GOLD_9K' | 'GOLD_18K' | 'GOLD_22K' | 'GOLD_24K' | 'SILVER';
+export type MetalCategory = 'GOLD_9K' | 'GOLD_14K' | 'GOLD_18K' | 'GOLD_22K' | 'GOLD_24K' | 'GOLD_MULTI_PURITY' | 'GOLD_UNSPECIFIED' | 'GOLD_PLATED' | 'SILVER' | 'GEMSTONE';
 export type FulfilmentType = 'READY_TO_SHIP' | 'MADE_TO_ORDER' | 'BOTH';
 export type WeightUnit = 'MILLIGRAM' | 'GRAM' | 'KILOGRAM' | 'TROY_OUNCE' | 'CARAT';
 export type MakingChargeMethod = 'FIXED_PER_PIECE' | 'PER_GRAM' | 'PERCENTAGE_OF_METAL_VALUE';

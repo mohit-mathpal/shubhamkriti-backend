@@ -186,7 +186,7 @@ export class PricingService {
     }
 
     const makingChargeRule = variant.product.makingChargeRule;
-    if (!makingChargeRule) {
+    if (!makingChargeRule || variant.netMetalWeight.lte(0)) {
       return this.inspectionRequired('PRICING_CONFIGURATION_UNAVAILABLE');
     }
 

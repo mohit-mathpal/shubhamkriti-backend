@@ -347,7 +347,15 @@ describe('Public catalogue projection', () => {
             { jewelleryGroups: { some: { id: 'diamond', status: 'ACTIVE' } } },
             {
               metalCategory: {
-                in: ['GOLD_9K', 'GOLD_18K', 'GOLD_22K', 'GOLD_24K'],
+                in: [
+                  'GOLD_9K',
+                  'GOLD_14K',
+                  'GOLD_18K',
+                  'GOLD_22K',
+                  'GOLD_24K',
+                  'GOLD_MULTI_PURITY',
+                  'GOLD_UNSPECIFIED',
+                ],
               },
             },
           ],

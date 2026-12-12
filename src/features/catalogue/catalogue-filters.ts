@@ -6,7 +6,9 @@ import type { Prisma } from '../../generated/prisma/client.js';
 
 export function familyMetals(family: MetalFamily): MetalCategory[] {
   return Object.values(MetalCategory).filter((metal) =>
-    family === 'GOLD' ? metal.startsWith('GOLD_') : metal === 'SILVER',
+    family === 'GOLD'
+      ? metal.startsWith('GOLD_') && metal !== 'GOLD_PLATED'
+      : metal === 'SILVER',
   );
 }
 
